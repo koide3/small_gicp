@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <iostream>
+#include <memory>
 #include <vector>
 #include <unordered_map>
 
@@ -155,6 +157,8 @@ public:
   /// @brief Set the pattern of the search offsets. (Must be 1, 7, or 27)
   /// @note  1: center only, 7: center + 6 adjacent neighbors (+- 1X/1Y/1Z), 27: center + 26 neighbors (3 x 3 x 3 cube)
   void set_search_offsets(int num_offsets) {
+    search_offsets.clear();
+
     switch (num_offsets) {
       default:
         std::cerr << "warning: unsupported search_offsets=" << num_offsets << " (supported values: 1, 7, 27)" << std::endl;
