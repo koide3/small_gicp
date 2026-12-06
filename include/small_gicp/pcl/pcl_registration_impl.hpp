@@ -64,7 +64,7 @@ void RegistrationPCL<PointSource, PointTarget>::setInputTarget(const PointCloudT
 template <typename PointSource, typename PointTarget>
 void RegistrationPCL<PointSource, PointTarget>::setSourceCovariances(const std::vector<Eigen::Matrix4d>& covs) {
   if (input_ == nullptr) {
-    PCL_ERROR("[RegistrationPCL::setSourceCovariances] Target cloud is not set\n");
+    PCL_ERROR("[RegistrationPCL::setSourceCovariances] Source cloud is not set\n");
     return;
   }
 
@@ -159,7 +159,7 @@ void RegistrationPCL<PointSource, PointTarget>::setNumNeighborsForCovariance(int
 
 template <typename PointSource, typename PointTarget>
 void RegistrationPCL<PointSource, PointTarget>::setVoxelResolution(double r) {
-  if (voxel_resolution_ <= 0) {
+  if (!(r > 0.0)) {
     PCL_ERROR("[RegistrationPCL::setVoxelResolution] Invalid voxel resolution: %f\n", r);
     r = 1.0;
   }
