@@ -430,3 +430,30 @@ TEST_P(RegistrationTest, RegistrationTest) {
     EXPECT_TRUE(false) << "error: unknown factor type " << factor;
   }
 }
+
+namespace {
+
+// Exposes the protected voxel resolution to test the argument validation of setVoxelResolution().
+template <typename PointSource, typename PointTarget>
+struct InspectableRegistrationPCL : public RegistrationPCL<PointSource, PointTarget> {
+  double voxelResolution() const { return this->voxel_resolution_; }
+};
+
+}  // namespace
+
+TEST(RegistrationPCLTest, VoxelResolutionValidation) {
+  InspectableRegistrationPCL<pcl::PointNormalCovariance, pcl::PointNormalCovariance> registration;
+
+  registration.setVoxelResolution(2.5);
+  EXPECT_DOUBLE_EQ(registration.voxelResolution(), 2.5);
+
+  // Non-positive resolutions are rejected and reset to the default.
+  registration.setVoxelResolution(0.0);
+  EXPECT_DOUBLE_EQ(registration.voxelResolution(), 1.0);
+  registration.setVoxelResolution(-1.0);
+  EXPECT_DOUBLE_EQ(registration.voxelResolution(), 1.0);
+
+  // A valid resolution requested after an invalid one must be accepted.
+  registration.setVoxelResolution(0.5);
+  EXPECT_DOUBLE_EQ(registration.voxelResolution(), 0.5);
+}
