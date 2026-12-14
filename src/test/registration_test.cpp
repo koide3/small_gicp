@@ -346,6 +346,67 @@ TEST_F(RegistrationTest, RepeatedRegistrationWithConstantVelocityGuess) {
   }
 }
 
+// General factor that pulls the translation towards a prior position
+struct TranslationPriorFactor {
+  template <typename TargetPointCloud, typename SourcePointCloud, typename TargetTree>
+  void update_linearized_system(
+    const TargetPointCloud& target,
+    const SourcePointCloud& source,
+    const TargetTree& target_tree,
+    const Eigen::Isometry3d& T,
+    Eigen::Matrix<double, 6, 6>* H,
+    Eigen::Matrix<double, 6, 1>* b,
+    double* e) const {
+    Eigen::Matrix<double, 3, 6> J = Eigen::Matrix<double, 3, 6>::Zero();
+    J.block<3, 3>(0, 3) = T.linear();
+    const Eigen::Vector3d residual = T.translation() - prior;
+
+    *H += weight * J.transpose() * J;
+    *b += weight * J.transpose() * residual;
+    *e += 0.5 * weight * residual.squaredNorm();
+  }
+
+  template <typename TargetPointCloud, typename SourcePointCloud>
+  void update_error(const TargetPointCloud& target, const SourcePointCloud& source, const Eigen::Isometry3d& T, double* e) const {
+    *e += 0.5 * weight * (T.translation() - prior).squaredNorm();
+  }
+
+  Eigen::Vector3d prior = Eigen::Vector3d(0.1, 0.0, 0.0);
+  double weight = 300.0;
+};
+
+// The LM optimizer must account for the general factor error at trial poses
+TEST(OptimizerTest, LevenbergMarquardtGeneralFactorError) {
+  auto target = std::make_shared<PointCloud>();
+  for (int i = 0; i < 10; i++) {
+    for (int j = 0; j < 10; j++) {
+      for (int k = 0; k < 3; k++) {
+        target->points.emplace_back(i * 0.3, j * 0.3, k * 0.3 + 0.05 * i, 1.0);
+      }
+    }
+  }
+  target->resize(target->points.size());
+  KdTree<PointCloud> target_tree(target);
+
+  Eigen::Isometry3d init_T = Eigen::Isometry3d::Identity();
+  init_T.translation() << 0.05, -0.03, 0.02;
+
+  Registration<ICPFactor, SerialReduction, TranslationPriorFactor, DistanceRejector, GaussNewtonOptimizer> gn;
+  gn.criteria.translation_eps = gn.criteria.rotation_eps = 1e-6;
+  const auto gn_result = gn.align(*target, *target, target_tree, init_T);
+
+  Registration<ICPFactor, SerialReduction, TranslationPriorFactor, DistanceRejector, LevenbergMarquardtOptimizer> lm;
+  lm.criteria.translation_eps = lm.criteria.rotation_eps = 1e-6;
+  const auto lm_result = lm.align(*target, *target, target_tree, init_T);
+
+  // Both optimizers should reach the same minimum and report the error including the prior term
+  ASSERT_TRUE(gn_result.converged);
+  ASSERT_TRUE(lm_result.converged);
+  EXPECT_TRUE(gn_result.T_target_source.isApprox(lm_result.T_target_source, 1e-6));
+  EXPECT_GT(gn_result.error, 0.1);
+  EXPECT_NEAR(lm_result.error, gn_result.error, 1e-6);
+}
+
 INSTANTIATE_TEST_SUITE_P(
   RegistrationTest,
   RegistrationTest,
