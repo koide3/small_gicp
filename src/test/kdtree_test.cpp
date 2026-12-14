@@ -104,6 +104,16 @@ public:
     }
   }
 
+  template <typename KdTree>
+  void test_empty_kdtree(const KdTree& tree) {
+    for (const auto& query : queries) {
+      std::vector<size_t> indices(k);
+      std::vector<double> sq_dists(k);
+      EXPECT_EQ(traits::knn_search(tree, query, k, indices.data(), sq_dists.data()), 0) << "num_neighbors must be 0";
+      EXPECT_EQ(traits::nearest_neighbor_search(tree, query, indices.data(), sq_dists.data()), 0) << "num_neighbors must be 0";
+    }
+  }
+
   template <typename PointCloud, typename VoxelMap>
   void test_voxelmap(const PointCloud& points, const VoxelMap& voxelmap) {
     size_t hit_count = 0;
@@ -170,9 +180,23 @@ INSTANTIATE_TEST_SUITE_P(KdTreeTest, KdTreeTest, testing::Values("SMALL", "TBB",
 TEST_P(KdTreeTest, EmptyTest) {
   auto empty_points = std::make_shared<PointCloud>();
   auto kdtree = std::make_shared<UnsafeKdTree<PointCloud>>(*empty_points);
+  test_empty_kdtree(*kdtree);
 
   auto empty_points_pcl = pcl::make_shared<pcl::PointCloud<pcl::PointXYZ>>();
   auto kdtree_pcl = std::make_shared<UnsafeKdTree<pcl::PointCloud<pcl::PointXYZ>>>(*empty_points_pcl);
+  test_empty_kdtree(*kdtree_pcl);
+
+  const auto method = GetParam();
+  if (method == "SMALL") {
+    test_empty_kdtree(KdTree<PointCloud>(empty_points));
+    test_empty_kdtree(KdTree<pcl::PointCloud<pcl::PointXYZ>>(empty_points_pcl));
+  } else if (method == "TBB") {
+    test_empty_kdtree(KdTree<PointCloud>(empty_points, KdTreeBuilderTBB()));
+    test_empty_kdtree(KdTree<pcl::PointCloud<pcl::PointXYZ>>(empty_points_pcl, KdTreeBuilderTBB()));
+  } else if (method == "OMP") {
+    test_empty_kdtree(KdTree<PointCloud>(empty_points, KdTreeBuilderOMP(4)));
+    test_empty_kdtree(KdTree<pcl::PointCloud<pcl::PointXYZ>>(empty_points_pcl, KdTreeBuilderOMP(4)));
+  }
 }
 
 // Check if nearest neighbor search results are identical to those of brute force search

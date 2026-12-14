@@ -170,6 +170,10 @@ public:
   /// @param  setting     KNN search setting
   /// @return             Number of found neighbors
   size_t knn_search(const Eigen::Vector4d& query, int k, size_t* k_indices, double* k_sq_dists, const KnnSetting& setting = KnnSetting()) const {
+    if (nodes.empty()) {
+      return 0;
+    }
+
     KnnResult<-1> result(k_indices, k_sq_dists, k, identity_transform(), setting.max_dist_sq);
     knn_search(query, root, result, setting);
     return result.num_found();
@@ -183,6 +187,10 @@ public:
   /// @return            Number of found neighbors
   template <int N>
   size_t knn_search(const Eigen::Vector4d& query, size_t* k_indices, double* k_sq_dists, const KnnSetting& setting = KnnSetting()) const {
+    if (nodes.empty()) {
+      return 0;
+    }
+
     KnnResult<N> result(k_indices, k_sq_dists, -1, identity_transform(), setting.max_dist_sq);
     knn_search(query, root, result, setting);
     return result.num_found();
