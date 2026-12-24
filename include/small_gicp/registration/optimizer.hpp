@@ -58,6 +58,10 @@ struct GaussNewtonOptimizer {
     }
 
     result.num_inliers = std::count_if(factors.begin(), factors.end(), [](const auto& factor) { return factor.inlier(); });
+    if (result.num_inliers == 0) {
+      // Without correspondences, the update step can be zero regardless of the alignment quality
+      result.converged = false;
+    }
 
     return result;
   }
@@ -144,6 +148,10 @@ struct LevenbergMarquardtOptimizer {
     }
 
     result.num_inliers = std::count_if(factors.begin(), factors.end(), [](const auto& factor) { return factor.inlier(); });
+    if (result.num_inliers == 0) {
+      // Without correspondences, the update step can be zero regardless of the alignment quality
+      result.converged = false;
+    }
 
     return result;
   }
