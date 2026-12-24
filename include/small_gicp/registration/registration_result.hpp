@@ -20,7 +20,7 @@ struct RegistrationResult {
 
   Eigen::Isometry3d T_target_source;  ///<  Estimated transformation
 
-  bool converged;      ///< If the optimization converged
+  bool converged;      ///< If the optimization converged (always false if there are no inliers)
   size_t iterations;   ///< Number of optimization iterations
   size_t num_inliers;  ///< Number of inliear points
 
