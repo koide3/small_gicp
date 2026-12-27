@@ -281,6 +281,63 @@ TEST_F(RegistrationTest, PCLInterfaceTest) {
   EXPECT_TRUE(compare_transformation(T_target_source, Eigen::Isometry3d(registration.getFinalTransformation().cast<double>())));
 }
 
+// Settings changed after align() must give the same result as a new registration object
+TEST_F(RegistrationTest, PCLInterfaceVoxelMapCacheTest) {
+  using RegistrationType = RegistrationPCL<pcl::PointNormalCovariance, pcl::PointNormalCovariance>;
+  pcl::PointCloud<pcl::PointNormalCovariance> aligned;
+
+  const auto create = [&](double voxel_resolution) {
+    auto registration = std::make_shared<RegistrationType>();
+    registration->setNumThreads(2);
+    registration->setMaxCorrespondenceDistance(1.0);
+    registration->setRegistrationType("VGICP");
+    registration->setVoxelResolution(voxel_resolution);
+    registration->setInputTarget(target_pcl);
+    registration->setInputSource(source_pcl);
+    return registration;
+  };
+  const auto expect_same_result = [](const RegistrationType& reg1, const RegistrationType& reg2) {
+    const auto& result1 = reg1.getRegistrationResult();
+    const auto& result2 = reg2.getRegistrationResult();
+    EXPECT_EQ(result1.num_inliers, result2.num_inliers);
+    EXPECT_NEAR(result1.error, result2.error, 1e-6 * result2.error);
+    EXPECT_TRUE(result1.T_target_source.isApprox(result2.T_target_source, 1e-6));
+  };
+
+  // Voxel resolution
+  auto reused = create(2.0);
+  reused->align(aligned);
+  reused->setVoxelResolution(0.5);
+  reused->align(aligned);
+
+  auto expected = create(0.5);
+  expected->align(aligned);
+  expect_same_result(*reused, *expected);
+
+  // Target covariances
+  const std::vector<Eigen::Matrix4d> covs(target_pcl->size(), Eigen::Vector4d(1.0, 1.0, 1.0, 0.0).asDiagonal());
+  reused->setTargetCovariances(covs);
+  reused->align(aligned);
+
+  expected = create(0.5);
+  expected->setTargetCovariances(covs);
+  expected->align(aligned);
+  expect_same_result(*reused, *expected);
+
+  // Source covariances are used for the voxelmap that becomes the target after swapping
+  const std::vector<Eigen::Matrix4d> source_covs(source_pcl->size(), Eigen::Vector4d(1.0, 1.0, 1.0, 0.0).asDiagonal());
+  reused->setSourceCovariances(source_covs);
+  reused->swapSourceAndTarget();
+  reused->align(aligned);
+
+  expected = create(0.5);
+  expected->setTargetCovariances(covs);
+  expected->setSourceCovariances(source_covs);
+  expected->swapSourceAndTarget();
+  expected->align(aligned);
+  expect_same_result(*reused, *expected);
+}
+
 TEST(RegistrationHelperTest, VGICPRespectsMaxCorrespondenceDistance) {
   PointCloud target;
   target.resize(1);
