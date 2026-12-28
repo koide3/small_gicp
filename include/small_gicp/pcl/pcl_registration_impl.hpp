@@ -74,6 +74,7 @@ void RegistrationPCL<PointSource, PointTarget>::setSourceCovariances(const std::
   }
 
   source_covs_ = covs;
+  source_voxelmap_.reset();
 }
 
 template <typename PointSource, typename PointTarget>
@@ -89,6 +90,7 @@ void RegistrationPCL<PointSource, PointTarget>::setTargetCovariances(const std::
   }
 
   target_covs_ = covs;
+  target_voxelmap_.reset();
 }
 
 template <typename PointSource, typename PointTarget>
@@ -162,6 +164,12 @@ void RegistrationPCL<PointSource, PointTarget>::setVoxelResolution(double r) {
   if (voxel_resolution_ <= 0) {
     PCL_ERROR("[RegistrationPCL::setVoxelResolution] Invalid voxel resolution: %f\n", r);
     r = 1.0;
+  }
+
+  // The voxelmaps are cached by align(), rebuild them with the new resolution.
+  if (voxel_resolution_ != r) {
+    source_voxelmap_.reset();
+    target_voxelmap_.reset();
   }
 
   voxel_resolution_ = r;
