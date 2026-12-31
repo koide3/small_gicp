@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <cmath>
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 
@@ -26,6 +27,14 @@ public:
     return e_abs < c ? 1.0 : c / e_abs;
   }
 
+  /// @brief Compute the cost for an error. The weight is the derivative of the cost with respect to e^2.
+  /// @param e Error
+  /// @return  Cost
+  double cost(double e) const {
+    const double e_abs = std::abs(e);
+    return e_abs < c ? e * e : c * (2.0 * e_abs - c);
+  }
+
 public:
   const double c;  ///< Kernel width
 };
@@ -45,6 +54,11 @@ public:
   /// @param e Error
   /// @return  Weight
   double weight(double e) const { return c / (c + e * e); }
+
+  /// @brief Compute the cost for an error. The weight is the derivative of the cost with respect to e^2.
+  /// @param e Error
+  /// @return  Cost
+  double cost(double e) const { return c * std::log1p(e * e / c); }
 
 public:
   const double c;  ///< Kernel width
@@ -82,10 +96,11 @@ public:
     }
 
     // Robustify the linearized factor
-    const double w = robust_kernel.weight(std::sqrt(*e));
+    const double e_sqrt = std::sqrt(*e);
+    const double w = robust_kernel.weight(e_sqrt);
     *H *= w;
     *b *= w;
-    *e *= w;
+    *e = robust_kernel.cost(e_sqrt);
 
     return true;
   }
@@ -93,8 +108,7 @@ public:
   /// @brief Evaluate error
   template <typename TargetPointCloud, typename SourcePointCloud>
   double error(const TargetPointCloud& target, const SourcePointCloud& source, const Eigen::Isometry3d& T) const {
-    const double e = factor.error(target, source, T);
-    return robust_kernel.weight(std::sqrt(e)) * e;
+    return robust_kernel.cost(std::sqrt(factor.error(target, source, T)));
   }
 
   /// @brief  Check if the factor is inlier
