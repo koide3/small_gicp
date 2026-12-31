@@ -403,8 +403,9 @@ TEST(ColoredICPFactorTest, robust_factor_wraps) {
     }
     EXPECT_NEAR(br[i], w * b0[i], 1e-12) << "b(" << i << ")";
   }
-  EXPECT_NEAR(er, w * e0, 1e-12);
-  EXPECT_NEAR(robust.error(*scene.target, *scene.source, scene.T), w * plain.error(*scene.target, *scene.source, scene.T), 1e-12);
+  const double cost = robust.robust_kernel.cost(std::sqrt(e0));
+  EXPECT_NEAR(er, cost, 1e-12);
+  EXPECT_NEAR(robust.error(*scene.target, *scene.source, scene.T), cost, 1e-12);
 }
 
 // ---------------------------------------------------------------------------
